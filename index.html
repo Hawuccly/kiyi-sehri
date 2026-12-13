@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#111c2a">
+  <title>GTA7 — Kıyı Şehri</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+        "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: #f4f3e9;
+      --muted: #aebbb5;
+      --glass: rgba(16, 26, 31, .84);
+      --line: rgba(235, 239, 219, .16);
+      --mint: #7fe1b4;
+      --amber: #ffc36b;
+      --pink: #ff647b;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #111c2a; }
+    body { color: var(--ink); font-family: Inter, ui-sans-serif, system-ui, "Segoe UI", sans-serif; user-select: none; }
+    #viewport { position: fixed; inset: 0; outline: none; }
+    #game-canvas { display: block; width: 100%; height: 100%; }
+    .hud { position: fixed; inset: 0; pointer-events: none; }
+    .brand { position: absolute; top: 24px; left: 27px; display: flex; align-items: center; gap: 12px; }
+    .brand-mark { width: 43px; height: 43px; display: grid; place-items: center; background: var(--mint); color: #15231e; font-weight: 1000; font-size: 18px; letter-spacing: -2px; clip-path: polygon(12% 0,100% 0,88% 100%,0 100%); }
+    .brand-title { font-size: 14px; font-weight: 850; letter-spacing: .19em; line-height: 1.05; }
+    .brand-sub { margin-top: 5px; color: #b9c4bc; font-size: 10px; letter-spacing: .11em; }
+    .brand-right { display: flex; align-items: center; gap: 9px; margin-left: 8px; }
+    .pill { padding: 6px 8px 5px; border: 1px solid rgba(235,239,219,.18); background: rgba(15,25,30,.65); color: #b6c7c0; font-size: 8px; font-weight: 800; letter-spacing: .11em; }
+    #gpu-mode { color: var(--mint); }
+    .mission { position: absolute; left: 27px; top: 87px; width: min(350px, calc(100vw - 54px)); padding: 15px 17px 16px; background: linear-gradient(110deg, rgba(14,24,29,.94), rgba(14,24,29,.72)); border-left: 3px solid var(--mint); box-shadow: 0 12px 35px rgba(0,0,0,.18); }
+    .mission-kicker { color: var(--mint); font-size: 10px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    .mission h1 { margin: 7px 0 5px; font-size: 17px; line-height: 1.2; letter-spacing: -.025em; font-weight: 750; }
+    .mission p { margin: 0; color: #bbc5c1; font-size: 12px; line-height: 1.45; }
+    .objective { display: flex; gap: 9px; align-items: center; margin-top: 13px; color: #dfe7dc; font-size: 11px; }
+    .objective-dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 12px rgba(255,195,107,.8); }
+    .status { position: absolute; top: 24px; right: 27px; display: flex; align-items: flex-start; gap: 8px; }
+    .status-box { min-width: 108px; padding: 10px 13px 9px; background: var(--glass); border-top: 1px solid var(--line); text-align: right; backdrop-filter: blur(7px); }
+    .status-label { color: #94a49d; font-size: 9px; letter-spacing: .14em; text-transform: uppercase; }
+    .cash { margin-top: 2px; color: var(--mint); font-size: 20px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .wanted { display: flex; gap: 5px; margin-top: 5px; justify-content: flex-end; height: 14px; }
+    .star { font-size: 13px; line-height: 1; color: rgba(243,242,226,.22); }
+    .star.on { color: var(--amber); text-shadow: 0 0 12px rgba(255,195,107,.7); }
+    .health { width: 100px; height: 3px; margin: 9px 0 0 auto; background: rgba(255,255,255,.16); }
+    .health-fill { height: 100%; width: 100%; background: var(--pink); transition: width .25s; }
+    .vehicle-tag { color: var(--amber); font-size: 9px; font-weight: 750; letter-spacing: .08em; margin-top: 8px; text-transform: uppercase; }
+    .vehicle-tag[hidden], [hidden] { display: none !important; }
+    .vehicle-name { color: #f3d49e; font-size: 9px; margin-top: 4px; letter-spacing: .05em; }
+    .speed-card { min-width: 94px; padding: 11px 12px 10px; background: var(--glass); border-top: 1px solid var(--line); text-align: right; backdrop-filter: blur(7px); }
+    .speed-value { margin-top: 5px; color: #f0d499; font-size: 23px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .speed-value small { color: #98a6a1; font-size: 8px; letter-spacing: .1em; }
+    .mini-wrap { position: absolute; bottom: 26px; right: 27px; width: 174px; height: 174px; padding: 7px; background: var(--glass); border: 1px solid var(--line); box-shadow: 0 10px 32px rgba(0,0,0,.3); }
+    #map { width: 100%; height: 100%; display: block; }
+    .map-label { position: absolute; bottom: 208px; right: 28px; color: rgba(245,244,231,.68); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; }
+    .controls { position: absolute; bottom: 29px; left: 27px; display: flex; gap: 15px; align-items: center; color: #e4e9df; font-size: 10px; }
+    .key { display: inline-grid; min-width: 22px; height: 22px; padding: 0 5px; margin-right: 5px; place-items: center; border: 1px solid rgba(241,243,228,.36); background: rgba(18,27,31,.7); color: white; font-size: 9px; font-weight: 800; }
+    .controls span { display: flex; align-items: center; white-space: nowrap; }
+    .action-hint { position: absolute; left: 50%; bottom: 77px; transform: translateX(-50%); padding: 10px 15px; background: rgba(14,24,29,.9); border: 1px solid var(--line); color: var(--mint); font-size: 10px; font-weight: 850; letter-spacing: .1em; }
+    .fps { position: absolute; top: 80px; right: 28px; color: rgba(230,238,229,.52); font-size: 8px; letter-spacing: .12em; }
+    #toast { position: absolute; top: 27%; left: 50%; transform: translate(-50%,-8px); opacity: 0; padding: 11px 16px; background: rgba(15,25,30,.93); border: 1px solid var(--line); border-left: 3px solid var(--mint); color: #f5f3e7; font-size: 12px; letter-spacing: .02em; transition: opacity .2s, transform .2s; white-space: nowrap; }
+    #toast.show { opacity: 1; transform: translate(-50%,0); }
+    .hud-button { pointer-events: auto; border: 1px solid rgba(235,239,219,.2); background: rgba(16,26,31,.78); color: #d8dfd6; font: inherit; font-size: 9px; font-weight: 800; letter-spacing: .11em; padding: 8px 10px; cursor: pointer; }
+    .hud-button:hover { color: var(--mint); border-color: var(--mint); }
+    #intro { position: fixed; inset: 0; display: grid; place-items: center; z-index: 5; background: linear-gradient(90deg, rgba(9,16,19,.8), rgba(9,16,19,.31) 72%, rgba(9,16,19,.14)); transition: opacity .45s, visibility .45s; }
+    #intro.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .intro-card { width: min(485px, calc(100vw - 40px)); margin-left: clamp(0px, 5vw, 90px); padding: 34px 35px; background: rgba(13,22,27,.93); border-top: 2px solid var(--mint); box-shadow: 0 25px 80px rgba(0,0,0,.38); }
+    .intro-top { color: var(--mint); font-size: 10px; letter-spacing: .2em; font-weight: 800; text-transform: uppercase; }
+    .intro-card h2 { margin: 14px 0 10px; font-size: clamp(36px, 5vw, 56px); line-height: .95; letter-spacing: -.065em; }
+    .intro-card p { max-width: 360px; color: #b8c2bd; font-size: 13px; line-height: 1.6; }
+    .intro-buttons { display: flex; gap: 13px; align-items: center; margin-top: 23px; }
+    #start { border: 0; padding: 12px 19px; background: var(--mint); color: #15211c; font: inherit; font-size: 11px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
+    #start:disabled { opacity: .46; cursor: wait; }
+    #start:focus-visible, .hud-button:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+    .intro-hint { color: #a9b5ae; font-size: 10px; }
+    .asset-note { margin-top: 19px; color: #83918b; font-size: 9px; }
+    .load-status { display: flex; align-items: center; gap: 10px; margin-top: 20px; color: #c2cbc3; font-size: 10px; }
+    .load-track { width: 122px; height: 3px; background: rgba(255,255,255,.15); }
+    #load-fill { width: 3%; height: 100%; background: var(--mint); transition: width .2s; }
+    #loading { position: fixed; inset: auto 0 0; z-index: 6; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 13px; color: #e5eadd; background: rgba(11,18,22,.86); font-size: 10px; transition: opacity .3s, visibility .3s; }
+    #loading.loaded { opacity: 0; visibility: hidden; }
+    #fatal-error { position: fixed; inset: 0; z-index: 12; padding: 12vh 10vw; background: #10191e; color: #fff; font-size: 15px; line-height: 1.65; white-space: pre-wrap; }
+    #credits { max-width: min(580px, calc(100vw - 28px)); padding: 28px; color: var(--ink); background: #152127; border: 1px solid var(--line); box-shadow: 0 18px 60px #0009; }
+    #credits::backdrop { background: #0a1118b8; backdrop-filter: blur(4px); }
+    #credits h2 { margin: 0 0 8px; font-size: 22px; }
+    #credits p, #credits li { color: #b7c2ba; font-size: 12px; line-height: 1.55; }
+    #credits ul { padding-left: 18px; }
+    #credits a { color: var(--mint); }
+    .touch-controls { display: none; }
+    @media (max-width: 720px) {
+      .brand { top: 12px; left: 13px; gap: 8px; }
+      .brand-mark { width: 33px; height: 33px; font-size: 14px; }
+      .brand-title { font-size: 11px; }
+      .brand-sub { font-size: 8px; }
+      .brand-right { gap: 5px; margin-left: 2px; }
+      .pill { padding: 5px 6px; font-size: 7px; }
+      .mission { left: 13px; top: 57px; width: min(270px, calc(100vw - 125px)); padding: 10px 11px; }
+      .mission h1 { font-size: 14px; }
+      .mission p { font-size: 10px; }
+      .objective { margin-top: 8px; font-size: 9px; }
+      .status { top: 12px; right: 11px; gap: 4px; }
+      .status-box { min-width: 79px; padding: 7px 8px; }
+      .cash { font-size: 15px; }
+      .speed-card { min-width: 67px; padding: 7px 7px; }
+      .speed-value { font-size: 18px; }
+      .mini-wrap { bottom: 11px; right: 11px; width: 118px; height: 118px; }
+      .map-label, .fps { display: none; }
+      .controls { left: 12px; bottom: 12px; gap: 6px; flex-wrap: wrap; max-width: calc(100vw - 145px); font-size: 8px; }
+      .key { min-width: 18px; height: 18px; margin-right: 3px; }
+      .action-hint { bottom: 138px; font-size: 9px; }
+      .intro-card { margin: 0; padding: 25px 24px; }
+      .touch-controls { position: fixed; inset: auto 0 0 0; height: 136px; display: none; pointer-events: none; }
+      body.playing .touch-controls { display: block; }
+      .touch-pad { position: absolute; left: 14px; bottom: 17px; width: 108px; height: 108px; pointer-events: auto; }
+      .touch-btn { position: absolute; width: 34px; height: 34px; display: grid; place-items: center; color: #fff; background: rgba(15,25,29,.62); border: 1px solid rgba(255,255,255,.34); touch-action: none; }
+      .touch-btn[data-key="w"] { left: 37px; top: 0; } .touch-btn[data-key="a"] { left: 0; top: 37px; } .touch-btn[data-key="s"] { left: 37px; top: 37px; } .touch-btn[data-key="d"] { left: 74px; top: 37px; }
+      .touch-action { position: absolute; right: 143px; bottom: 34px; width: 50px; height: 50px; border-radius: 50%; pointer-events: auto; touch-action: none; }
+    }
+    @media (pointer: coarse) and (max-width:720px) { .controls { display: none; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div id="viewport" tabindex="-1" aria-label="3D oyun alanı"></div>
+  <div class="hud">
+    <div class="brand">
+      <div class="brand-mark">G7</div>
+      <div><div class="brand-title">KIYI ŞEHRİ</div><div class="brand-sub"><span id="district">İSKELE MAHALLESİ</span> · 21:47</div></div>
+      <div class="brand-right"><span class="pill" id="gpu-mode">WEBGPU</span><span class="pill" id="fps">-- FPS</span></div>
+    </div>
+    <section class="mission">
+      <div class="mission-kicker">Gece vardiyası</div>
+      <h1 id="mission-title">Kayıp kasetler</h1>
+      <p id="mission-copy">Şehirdeki üç kaseti bul. Sonra iskeledeki güvenli eve geri dön.</p>
+      <div class="objective"><i class="objective-dot"></i><span id="objective-text">Kayıp kasetleri bul · 0 / 3</span></div>
+    </section>
+    <div class="status">
+      <div class="status-box">
+        <div class="status-label">Cüzdan</div><div class="cash" id="cash">$1,200</div>
+        <div class="wanted" id="wanted-stars"><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span><span class="star">★</span></div>
+        <div class="health"><div class="health-fill" id="health-fill"></div></div>
+        <div class="vehicle-tag" id="vehicle-tag" hidden>Aracı sürüyorsun<div class="vehicle-name" id="vehicle-name"></div></div>
+      </div>
+      <div class="speed-card" id="speed-card" hidden><div class="status-label">Hız</div><div class="speed-value"><span id="speed">00</span> <small>KM/S</small></div></div>
+    </div>
+    <div class="fps" id="unused-fps"></div>
+    <div class="map-label">Kıyı şehri · kuzey yukarı</div>
+    <div class="mini-wrap"><canvas id="map" width="300" height="300" aria-label="Şehir haritası"></canvas></div>
+    <div class="action-hint" id="action-hint" hidden></div>
+    <div class="controls">
+      <span><b class="key">W</b><b class="key">A</b><b class="key">S</b><b class="key">D</b>hareket</span>
+      <span><b class="key">E</b>bin / etkileşim</span>
+      <span><b class="key">Shift</b>koş</span>
+      <span><b class="key">Space</b>fren</span>
+      <span>fare sürükle · kamera</span>
+    </div>
+    <div id="toast"></div>
+    <button class="hud-button" id="credits-open" style="position:absolute;left:27px;top:57px">VARLIKLAR</button>
+  </div>
+  <div class="touch-controls">
+    <div class="touch-pad"><div class="touch-btn" data-key="w">▲</div><div class="touch-btn" data-key="a">◀</div><div class="touch-btn" data-key="s">▼</div><div class="touch-btn" data-key="d">▶</div></div>
+    <div class="touch-btn touch-action" data-key="e">E</div>
+  </div>
+  <div id="intro"><div class="intro-card">
+    <div class="intro-top">Kıyı Şehri · 21:47</div>
+    <h2>Gece<br>senin.</h2>
+    <p>Üç kayıp kaseti bul, iskeledeki güvenli eve geri getir. Direksiyona geçebilir, dar sokaklarda polislerden sıyrılabilirsin.</p>
+    <div class="intro-buttons"><button id="start" disabled>Şehir hazırlanıyor…</button><span class="intro-hint">WASD · E · Shift · Space</span></div>
+    <div class="asset-note">WebGPU · 3D şehir · klavye veya dokunmatik kontroller</div>
+  </div></div>
+  <div id="loading"><span id="load-label">3D motor başlatılıyor</span><span class="load-track"><span id="load-fill" style="display:block"></span></span></div>
+  <div id="fatal-error" hidden></div>
+  <dialog id="credits">
+    <h2>Varlık kaynakları</h2>
+    <p>Şehir, araç, karakter ve bitki modelleri Kenney’nin CC0 paketlerinden geliyor. Kaynak dosyalar projeye yerel eklendi.</p>
+    <ul>
+      <li><a href="https://kenney.nl/assets/city-kit-roads" target="_blank" rel="noreferrer">City Kit (Roads)</a></li>
+      <li><a href="https://kenney.nl/assets/city-kit-commercial" target="_blank" rel="noreferrer">City Kit (Commercial)</a></li>
+      <li><a href="https://kenney.nl/assets/car-kit" target="_blank" rel="noreferrer">Car Kit</a></li>
+      <li><a href="https://kenney.nl/assets/blocky-characters" target="_blank" rel="noreferrer">Blocky Characters</a></li>
+      <li><a href="https://kenney.nl/assets/nature-kit" target="_blank" rel="noreferrer">Nature Kit</a></li>
+    </ul>
+    <p>Bu paketler CC0 lisanslıdır. Three.js WebGPU renderer MIT lisanslıdır.</p>
+    <button class="hud-button" id="credits-close">KAPAT</button>
+  </dialog>
+  <script type="module" src="./game.mjs"></script>
+  <script>
+    window.setTimeout(() => {
+      const loading = document.getElementById('loading');
+      if (!loading.classList.contains('loaded') && !document.getElementById('fatal-error').hidden) return;
+      if (!loading.classList.contains('loaded') && !document.getElementById('start').disabled) return;
+      if (!loading.classList.contains('loaded') && document.visibilityState === 'visible') {
+        document.getElementById('fatal-error').hidden = false;
+        document.getElementById('fatal-error').textContent = 'Three.js indirilemedi. İnternet bağlantısını kontrol edip localhost sunucusunu yenile.';
+      }
+    }, 30000);
+  </script>
+</body>
+</html>
